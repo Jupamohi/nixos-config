@@ -153,6 +153,15 @@
   # habilitar gamemode
   programs.gamemode.enable = true;
 
+  # activar zram
+  zramSwap = {
+    enable = true;
+    algorithm = "zstd";
+    memoryPercent = 30;
+  };
+
+systemd.oomd.enable = true;
+
   # ************************** !OJO¡ no tocar sin comprobar antes ******************************************************************
   system.stateVersion = "26.05";
   # ******************************************************************************************************************************
