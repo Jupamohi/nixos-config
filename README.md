@@ -1,6 +1,6 @@
 # Configuración de NixOS
 
-Configuración declarativa de NixOS y Home Manager para el usuario `jupamohi`, basada en flakes y pensada para máquinas con arquitectura `x86_64-linux`.
+My configuración declarativa de NixOS y Home Manager, basada en flakes y pensada para máquinas con arquitectura `x86_64-linux`.
 
 El repositorio centraliza la configuración del sistema, los perfiles de hardware, los módulos de GNOME y Zsh, y los dotfiles de Neovim, Kitty y Powerlevel10k.
 
