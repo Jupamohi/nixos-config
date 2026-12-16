@@ -1,70 +1,89 @@
-# vt-lens-nix
+# Configuración de NixOS
 
-Paquete de Nix para [VT Lens](https://github.com/ValentinTorassa/VT-Lens), una GUI nativa en Rust (egui/eframe) para entender qué hace tu equipo: procesos en ejecución, conexiones de red visibles y un espacio de evidencia que genera prompts y exportaciones en Markdown.
+Configuración declarativa de NixOS y Home Manager para el usuario `jupamohi`, basada en flakes y pensada para máquinas con arquitectura `x86_64-linux`.
 
-Este repositorio contiene solo el empaquetado. El flake descarga el código de VT Lens desde GitHub y lo compila.
+El repositorio centraliza la configuración del sistema, los perfiles de hardware, los módulos de GNOME y Zsh, y los dotfiles de Neovim, Kitty y Powerlevel10k.
 
-## Uso
+## Hosts
 
-Requiere Nix con flakes activados.
+La salida `flake.nix` define tres configuraciones:
 
-```bash
-nix run github:Jupamohi/vt-lens-nix                  # ejecutar sin instalar
-nix run github:Jupamohi/vt-lens-nix -- --demo        # con datos sintéticos
-nix profile install github:Jupamohi/vt-lens-nix      # instalar en tu perfil
-```
+| Host | Uso | Particularidades |
+| --- | --- | --- |
+| `laptopVM` | Máquina virtual de portátil | Usa su propio hardware generado por NixOS |
+| `maicolVM` | Máquina virtual | Usa su propio hardware generado por NixOS |
+| `nitro` | Equipo físico Acer Nitro | Dual boot con Windows, arranque UEFI con XBOOTLDR, NVIDIA con PRIME offload y soporte NTFS |
 
-La primera vez compila Rust desde cero, así que tarda unos minutos.
-
-Probado en NixOS (nixos-unstable). Las demás plataformas que declara el flake (aarch64-linux y macOS) no se han probado.
-
-### NixOS
-
-Añade el paquete a `environment.systemPackages` en una configuración basada en flakes:
-
-```nix
-{
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    vt-lens-nix.url = "github:Jupamohi/vt-lens-nix";
-    vt-lens-nix.inputs.nixpkgs.follows = "nixpkgs";
-  };
-
-  outputs = { nixpkgs, vt-lens-nix, ... }: {
-    nixosConfigurations.mi-equipo = nixpkgs.lib.nixosSystem {
-      modules = [
-        ({ pkgs, ... }: {
-          environment.systemPackages = [
-            vt-lens-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
-          ];
-        })
-      ];
-    };
-  };
-}
-```
-
-También se expone un overlay (`overlays.default`) que añade `pkgs.vt-lens`.
+Todos los hosts comparten `configuration.nix`, `paquetes.nix`, los módulos de GNOME y LinOffice, Home Manager y la configuración de usuario. `nitro.nix` añade ajustes específicos para el equipo físico; las configuraciones VM comparten únicamente los módulos generales y su hardware específico.
 
 ## Contenido
 
-| Archivo | Qué hace |
-| --- | --- |
-| `flake.nix` | Expone el paquete, la app y el overlay. Fija la versión de VT Lens con el input `vt-lens-src`. |
-| `package.nix` | Derivación: compila con `rustPlatform.buildRustPackage` usando el `Cargo.lock` del proyecto. |
+- `flake.nix`: entrada de nixpkgs, Home Manager y Zen Browser; salida de los hosts.
+- `configuration.nix`: sistema base, zona horaria, usuario, idioma, PipeWire, Bluetooth, impresión, Flatpak, libvirt, KVM, ZRAM, PostgreSQL y otros servicios.
+- `paquetes.nix`: aplicaciones y herramientas de escritorio, desarrollo, terminal y multimedia.
+- `home.nix`: configuración de Home Manager y vinculación de dotfiles.
+- `hosts/`: configuraciones de hardware y ajustes específicos por equipo.
+- `modules/nixos/`: módulos de GNOME/GDM y servicios adicionales como Podman y LinOffice.
+- `modules/home/`: integración de Zsh con Oh My Zsh, Powerlevel10k y complementos.
+- `dotfiles/`: configuración de Neovim, Kitty y Zsh.
+- `new-host.sh`: ayuda a agregar un nuevo host y copiar el hardware detectado.
 
-El paquete añade al rpath las bibliotecas que eframe/winit cargan en tiempo de ejecución (wayland, xkbcommon, libGL, vulkan y X11), instala el lanzador `vt-lens.desktop` y deja `secret-tool` (libsecret) disponible para guardar la API key en el llavero.
+## Características principales
 
-## Actualizar a otra versión de VT Lens
+- NixOS 26.05 con flakes y el comando `nix` habilitados.
+- GNOME con GDM y extensiones configuradas mediante dconf.
+- Zen Browser, Brave y Firefox.
+- Zsh con Powerlevel10k, Oh My Zsh, autosuggestions y syntax highlighting.
+- Neovim, Kitty, VS Code, LazyGit y Git configurados por Home Manager.
+- PipeWire, Bluetooth, libvirt/QEMU, Podman, Flatpak y soporte para impresión.
+- PostgreSQL, GameMode, Steam hardware, drivers de dispositivos y ZRAM.
+- LocalSend, Whatsie, Discord, Teams y otras aplicaciones de comunicación.
+- Herramientas de terminal y desarrollo como btop, nvtop, eza, bat, gitleaks y lazygit.
 
-Cambia el tag en `flake.nix` (`github:ValentinTorassa/VT-Lens/v0.3.0`) y ejecuta:
+## Requisitos
+
+- NixOS con flakes habilitados.
+- Arquitectura `x86_64-linux`.
+- Acceso a `sudo` para aplicar la configuración.
+- Nixpkgs 26.05 y Home Manager 26.05.
+
+## Aplicar la configuración
+
+Desde la raíz del repositorio:
 
 ```bash
-nix flake update vt-lens-src
+sudo nixos-rebuild switch --flake .#laptopVM
+sudo nixos-rebuild switch --flake .#maicolVM
+sudo nixos-rebuild switch --flake .#nitro
 ```
+
+También es posible usar los aliases configurados en Zsh:
+
+```bash
+nrsl
+nrsm
+nrsn
+```
+
+## Agregar un nuevo host
+
+Ejecuta desde el directorio del repositorio:
+
+```bash
+./new-host.sh
+```
+
+El script solicita el nombre del host, valida la entrada, copia `/etc/nixos/hardware-configuration.nix` dentro de `hosts/hardware-<nombre>/`, agrega el host a `flake.nix` y permite ejecutar inmediatamente `nixos-rebuild switch`.
+
+## Actualizar inputs
+
+```bash
+nix flake update
+sudo nixos-rebuild switch --flake .#<host>
+```
+
+Para actualizar el perfil desde el script o alias sin ejecutar un rebuild manual, revisa `~/.local/bin/update-system.sh` en tu entorno local.
 
 ## Licencia
 
-Los archivos de este repositorio se publican bajo licencia MIT (ver `LICENSE`).
-
-VT Lens es de [Valentin Torassa](https://github.com/ValentinTorassa) y se distribuye bajo GPL-3.0-only.
+El contenido de este repositorio está disponible bajo la licencia MIT. Consulta `LICENSE` para el texto completo.
